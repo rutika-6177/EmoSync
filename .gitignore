@@ -1,7 +1,13 @@
 node_modules/
 .env
-.env.*
+.env*
 !.env.example
+
+supabase/
+*.patch
+EmoSync-improved/
+EmoSync-v2/
+*.zip
 
 *.log
 .DS_Store

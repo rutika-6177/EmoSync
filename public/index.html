@@ -32,12 +32,6 @@
                 Leave Room
             </button>
 
-            <button id="logoutBtn"
-                    class="logout-btn"
-                    type="button">
-                Log Out
-            </button>
-
         </div>
 
     </header>
@@ -264,6 +258,10 @@
 
                 <div class="player-buttons">
 
+                    <button id="prevBtn" type="button" title="Previous track">
+                        ⏮ Prev
+                    </button>
+
                     <button id="playBtn" type="button">
                         ▶ Play
                     </button>
@@ -272,27 +270,216 @@
                         Ⅱ Pause
                     </button>
 
-                </div>
-
-
-                <div class="seek-control">
-
-                    <label for="seekInput">
-                        Seek position (seconds)
-                    </label>
-
-                    <input
-                        type="number"
-                        id="seekInput"
-                        min="0"
-                        value="0"
-                    >
-
-                    <button id="seekBtn" type="button">
-                        Update Position
+                    <button id="nextBtn" type="button" title="Next track">
+                        Next ⏭
                     </button>
 
                 </div>
+
+
+                <audio id="player" preload="auto"></audio>
+
+                <div class="now-playing-bar" id="nowPlayingBar" aria-live="polite">
+                    <span class="provider-badge" id="nowPlayingProvider">LOCAL</span>
+                    <div class="now-playing-meta">
+                        <strong id="nowPlayingTitle">No track selected</strong>
+                        <span id="nowPlayingArtist">Choose a local track, search YouTube/Jamendo, or import from Spotify</span>
+                    </div>
+                </div>
+
+                <div class="youtube-player-wrap hidden" id="youtubePlayerWrap">
+                    <div class="youtube-player-host" id="youtubePlayerHost"></div>
+                    <p class="youtube-notice">Official YouTube player — native controls and attribution remain active.</p>
+                </div>
+
+                <div class="source-tabs" role="tablist" aria-label="Music sources and playlist">
+                    <button type="button" class="source-tab active" role="tab" aria-selected="true" data-source="queue">Playlist / Queue (<span id="queueCount">0</span>)</button>
+                    <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="local">Local Library</button>
+                    <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="youtube">YouTube Search</button>
+                    <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="jamendo">Jamendo Search</button>
+                    <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="spotify">Spotify Import</button>
+                </div>
+
+                <div class="source-panel" id="panelQueue" role="tabpanel">
+                    <div class="queue-header">
+                        <strong>Room Playlist</strong>
+                        <span id="queueSummary" class="muted-text">0 tracks</span>
+                    </div>
+                    <ul id="queueList" class="queue-list"></ul>
+                    <p id="queueEmpty" class="search-status">Queue is empty. Add songs from Local Library, YouTube, Jamendo, or Spotify Import.</p>
+
+                    <div class="yt-account-box" id="ytAccountBox">
+                        <div class="account-row">
+                            <span id="googleStatusText" class="account-status">YouTube Account: Not connected</span>
+                            <div class="account-actions">
+                                <button id="connectGoogleBtn" type="button" class="btn-secondary">Connect YouTube</button>
+                                <button id="disconnectGoogleBtn" type="button" class="btn-secondary hidden">Disconnect</button>
+                            </div>
+                        </div>
+                        <div id="ytSaveForm" class="yt-save-form hidden">
+                            <div class="yt-save-row">
+                                <input type="text" id="ytSaveTitle" placeholder="YouTube playlist title" maxlength="120">
+                                <select id="ytSavePrivacy" aria-label="Playlist visibility">
+                                    <option value="private" selected>Private</option>
+                                    <option value="unlisted">Unlisted</option>
+                                    <option value="public">Public</option>
+                                </select>
+                            </div>
+                            <button id="saveQueueToYtBtn" type="button" class="btn-primary-small">Confirm &amp; Save Queue to YouTube</button>
+                            <p id="ytSaveStatus" class="search-status" role="status"></p>
+                            <label id="ytAutoAppendWrap" class="auto-append-label hidden">
+                                <input type="checkbox" id="ytAutoAppendCheck">
+                                <span>Also append newly added YouTube songs to <strong id="ytSavedPlaylistName"></strong></span>
+                            </label>
+                            <p id="ytSavedPlaylistLinkWrap" class="saved-link-wrap hidden">
+                                Saved playlist: <a id="ytSavedPlaylistLink" href="#" target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="source-panel hidden" id="panelLocal" role="tabpanel">
+                    <div class="seek-control local-select-wrap">
+                        <label for="trackSelect">Local Library</label>
+                        <select id="trackSelect"></select>
+                        <div class="inline-actions">
+                            <button id="playLocalBtn" type="button" class="btn-primary-small">Play Now</button>
+                            <button id="addLocalBtn" type="button" class="btn-secondary">Add to Queue</button>
+                        </div>
+                    </div>
+                    <details class="local-guide">
+                        <summary>How to add local music files</summary>
+                        <ol>
+                            <li>Open the <code>public/audio/</code> folder.</li>
+                            <li>Copy MP3, M4A, AAC, WAV, OGG, or OPUS files into it.</li>
+                            <li>Name files as <code>Artist - Song Title.mp3</code>.</li>
+                            <li>Refresh EmoSync and select the new track above.</li>
+                        </ol>
+                    </details>
+                </div>
+
+                <div class="source-panel hidden" id="panelYoutube" role="tabpanel">
+                    <div class="search-control" id="ytUrlControl">
+                        <label for="ytUrlInput">Paste a YouTube video URL or ID</label>
+                        <div class="search-row">
+                            <input type="text" id="ytUrlInput" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+                            <button id="ytUrlPlayBtn" type="button">Play Now</button>
+                            <button id="ytUrlAddBtn" type="button" class="btn-secondary">Add to Queue</button>
+                        </div>
+                        <p id="ytUrlStatus" class="search-status" role="status"></p>
+                    </div>
+
+                    <div class="search-control" id="ytSearchControl">
+                        <label for="ytSearchInput">Search Bollywood, Hindi &amp; Indian music (YouTube)</label>
+                        <div class="search-row">
+                            <input type="search" id="ytSearchInput" placeholder="e.g. Arijit Singh, Kesariya, 90s Bollywood..." maxlength="60" autocomplete="off">
+                            <button id="ytSearchBtn" type="button">Search</button>
+                        </div>
+                        <p id="ytSearchStatus" class="search-status" role="status"></p>
+                        <ul id="ytSearchResults" class="search-results youtube-results"></ul>
+                    </div>
+                </div>
+
+                <div class="source-panel hidden" id="panelJamendo" role="tabpanel">
+                    <div class="search-control" id="searchControl">
+                        <label for="searchInput">Find indie music (free, via Jamendo)</label>
+                        <div class="search-row">
+                            <input type="search" id="searchInput" placeholder="Search songs or artists" maxlength="60" autocomplete="off">
+                            <button id="searchBtn" type="button">Search</button>
+                        </div>
+                        <p id="searchStatus" class="search-status" role="status"></p>
+                        <ul id="searchResults" class="search-results"></ul>
+                    </div>
+                </div>
+
+                <div class="source-panel hidden" id="panelSpotify" role="tabpanel">
+                    <div class="spotify-header-box">
+                        <label for="spotifyPublicUrlInput"><strong>Spotify Playlist URL</strong></label>
+                        <div class="search-row">
+                            <input type="text" id="spotifyPublicUrlInput" placeholder="Paste playlist link (https://open.spotify.com/playlist/...)" autocomplete="off">
+                            <button id="importPublicPlaylistBtn" type="button">Import &amp; Convert</button>
+                        </div>
+                        <p id="spotifyImportStatus" class="search-status" role="status"></p>
+                        <p class="spotify-policy-note">Experimental public embed importer: reads up to 100 tracks from Spotify's public embed page without login. Larger playlists may be truncated; completeness is not guaranteed.</p>
+                    </div>
+
+                    <div id="spotifyPreviewBox" class="spotify-preview-box hidden">
+                        <div class="queue-header">
+                            <div>
+                                <strong id="spotifySelectedName">Selected Playlist</strong>
+                                <a id="spotifySelectedLink" href="#" target="_blank" rel="noopener noreferrer" class="attr-link hidden">Open in Spotify</a>
+                            </div>
+                            <button id="startConvertBtn" type="button" class="btn-primary-small hidden">Convert to YouTube</button>
+                        </div>
+                        <p id="spotifyPreviewStatus" class="search-status"></p>
+                        <div id="spotifyTruncationWarning" class="truncation-warning hidden" role="alert"></div>
+                        <ul id="spotifyPreviewTracks" class="spotify-preview-list"></ul>
+                    </div>
+
+                    <div id="importProgressBox" class="import-progress-box hidden">
+                        <div class="queue-header">
+                            <strong>YouTube Conversion &amp; Review</strong>
+                            <button id="resumeConvertBtn" type="button" class="btn-secondary hidden">Resume Import</button>
+                        </div>
+                        <div class="progress-stats" id="importStats">
+                            <span>Total: <strong id="statTotal">0</strong></span>
+                            <span class="stat-matched">Matched: <strong id="statMatched">0</strong></span>
+                            <span class="stat-review">Review: <strong id="statReview">0</strong></span>
+                            <span class="stat-unmatched">Unmatched: <strong id="statUnmatched">0</strong></span>
+                        </div>
+                        <div class="progress-bar-track">
+                            <div id="importProgressBar" class="progress-bar-fill"></div>
+                        </div>
+                        <p id="importStatusText" class="search-status" role="status"></p>
+
+                        <ul id="importReviewList" class="import-review-list"></ul>
+
+                        <div id="importFinalizeActions" class="import-finalize-actions hidden">
+                            <button id="addMatchedToQueueBtn" type="button" class="btn-primary-small">Add Matched Songs to Room Queue</button>
+                            <button id="saveMatchedToYtBtn" type="button" class="btn-secondary">Save Matched Songs to YouTube</button>
+                        </div>
+                    </div>
+
+                    <details class="local-guide" id="spotifyFallbackDetails">
+                        <summary>Fallback: Import complete playlist via Spotify JSON / ZIP export</summary>
+                        <p class="spotify-policy-note">
+                            For playlists over 100 tracks or private playlists, export your data from
+                            <a href="https://support.spotify.com/in-en/article/understanding-your-data/" target="_blank" rel="noopener noreferrer" class="attr-link">Spotify Account Data instructions</a>
+                            and drop your <code>.json</code> or <code>.zip</code> file below (parsed in memory only, max 10 MB).
+                        </p>
+                        <div id="exportDropZone" class="drop-zone" tabindex="0" role="button" aria-label="Upload Spotify JSON or ZIP export">
+                            <p><strong>Drag &amp; drop</strong> your Spotify <code>.json</code> or <code>.zip</code> export here, or click to choose a file</p>
+                            <input type="file" id="exportFileInput" accept=".json,.zip,application/json,application/zip" class="hidden">
+                        </div>
+                        <p id="exportUploadStatus" class="search-status" role="status"></p>
+                        <div id="spotifyExportArea" class="hidden">
+                            <div class="queue-header">
+                                <strong>Playlists in Export</strong>
+                                <span id="spotifyPlaylistsStatus" class="muted-text"></span>
+                            </div>
+                            <ul id="spotifyPlaylistList" class="search-results"></ul>
+                        </div>
+                    </details>
+                </div>
+
+                <div class="seek-control">
+
+                    <label for="seekRange">
+                        Position <span id="timeLabel">0:00 / 0:00</span>
+                    </label>
+                    <input type="range" id="seekRange" min="0" max="0" value="0" step="1">
+
+                </div>
+
+                <div class="reaction-bar" id="reactionBar" aria-label="Send a reaction">
+                    <button type="button" data-emoji="❤️">❤️</button>
+                    <button type="button" data-emoji="😂">😂</button>
+                    <button type="button" data-emoji="😮">😮</button>
+                    <button type="button" data-emoji="🔥">🔥</button>
+                    <button type="button" data-emoji="😢">😢</button>
+                    <button type="button" data-emoji="🎉">🎉</button>
+                </div>
+                <div class="reaction-layer" id="reactionLayer" aria-hidden="true"></div>
 
 
                 <p id="playbackStatus">
@@ -319,38 +506,7 @@
         <small>Listen</small>
     </button>
 
-    <button id="profileNavBtn" class="nav-item" type="button">
-        <span>♡</span>
-        <small>Profile</small>
-    </button>
-
 </nav>
-
-<!-- PROFILE POPUP -->
-<div id="profilePanel" class="profile-overlay hidden">
-
-    <div class="profile-card">
-
-        <button id="closeProfileBtn" class="close-profile"
-                type="button" aria-label="Close profile">
-            ×
-        </button>
-
-        <div class="profile-avatar">♫</div>
-
-        <span class="eyebrow">YOUR EMOSYNC PROFILE</span>
-
-        <h2 id="profileName">EMOSYNC Listener</h2>
-
-        <p id="profileEmail">Loading account...</p>
-
-        <button id="profileLogoutBtn" type="button">
-            Log Out
-        </button>
-
-    </div>
-
-</div>
 
 
     <!-- FOOTER -->
@@ -370,13 +526,11 @@
 
 
     <!-- SCRIPTS -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-
-    <script src="supabase.js"></script>
-
     <script src="/socket.io/socket.io.js"></script>
 
-    <script src="auth-guard.js"></script>
+    <script src="player.js"></script>
+
+    <script src="app.js"></script>
 
 </body>
 </html>
