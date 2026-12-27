@@ -1086,10 +1086,6 @@ input:focus-visible {
     background: #FEE2E2;
     color: #B91C1C;
 }
-.provider-badge[data-provider="jamendo"] {
-    background: #E0F2FE;
-    color: #0369A1;
-}
 .now-playing-meta {
     display: flex;
     flex-direction: column;

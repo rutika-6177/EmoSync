@@ -9,7 +9,6 @@ const {
     isSafeLocalAudioUrl,
     scanAudioDirectory,
     discoverLocalTracks,
-    isJamendoUrl,
     isValidYouTubeVideoId,
     extractYouTubeVideoId,
     resolveTrack
@@ -119,18 +118,6 @@ test("isSafeLocalAudioUrl rejects traversal and unsupported extensions", () => {
     assert.equal(isSafeLocalAudioUrl("/audio/song.txt"), false);
 });
 
-test("isJamendoUrl accepts https jamendo hosts and rejects http, lookalikes, and non-strings", () => {
-    assert.equal(isJamendoUrl("https://jamendo.com/track.mp3"), true);
-    assert.equal(isJamendoUrl("https://prod-1.storage.jamendo.com/?trackid=1&format=mp32"), true);
-    assert.equal(isJamendoUrl("http://storage.jamendo.com/track.mp3"), false);
-    assert.equal(isJamendoUrl("https://jamendo.com.evil.com/track.mp3"), false);
-    assert.equal(isJamendoUrl("https://eviljamendo.com/track.mp3"), false);
-    assert.equal(isJamendoUrl("not a url"), false);
-    assert.equal(isJamendoUrl(null), false);
-    assert.equal(isJamendoUrl(12345), false);
-    assert.equal(isJamendoUrl({ toString: () => "https://jamendo.com/x.mp3" }), false);
-});
-
 test("isValidYouTubeVideoId and extractYouTubeVideoId validate and parse YouTube URLs strictly", () => {
     assert.equal(isValidYouTubeVideoId("BddP6PYo2gs"), true);
     assert.equal(isValidYouTubeVideoId("a_B-1234567"), true);
@@ -148,22 +135,7 @@ test("isValidYouTubeVideoId and extractYouTubeVideoId validate and parse YouTube
     assert.equal(extractYouTubeVideoId("javascript:alert(1)"), null);
 });
 
-test("resolveTrack normalizes jamendo and youtube tracks and rejects invalid providers/IDs", () => {
-    const jm = resolveTrack({
-        id: "jm-42",
-        provider: "jamendo",
-        title: "T".repeat(150),
-        artist: "A".repeat(130),
-        url: "https://storage.jamendo.com/audio/42.mp3"
-    }, LOCAL_TRACKS);
-    assert.deepEqual(jm, {
-        id: "jm-42",
-        provider: "jamendo",
-        title: "T".repeat(100),
-        artist: "A".repeat(100),
-        url: "https://storage.jamendo.com/audio/42.mp3"
-    });
-
+test("resolveTrack normalizes youtube tracks and rejects unsupported providers/IDs", () => {
     const yt = resolveTrack({
         id: "yt-BddP6PYo2gs",
         provider: "youtube",
@@ -182,10 +154,11 @@ test("resolveTrack normalizes jamendo and youtube tracks and rejects invalid pro
     });
 
     assert.equal(resolveTrack({ provider: "spotify", id: "1" }, LOCAL_TRACKS), null);
+    assert.equal(resolveTrack({ provider: "jamendo", id: "jm-42", url: "https://storage.jamendo.com/audio/42.mp3" }, LOCAL_TRACKS), null);
+    assert.equal(resolveTrack({ id: "jm-42", url: "https://storage.jamendo.com/audio/42.mp3" }, LOCAL_TRACKS), null);
     assert.equal(resolveTrack({ provider: "youtube", videoId: "bad" }, LOCAL_TRACKS), null);
     assert.equal(resolveTrack({ provider: "youtube", id: "yt-wrong", videoId: "BddP6PYo2gs" }, LOCAL_TRACKS), null);
-    assert.equal(resolveTrack({ id: "custom-1", url: "https://storage.jamendo.com/1.mp3" }, LOCAL_TRACKS), null);
-    assert.equal(resolveTrack({ id: "jm-1", url: "http://storage.jamendo.com/1.mp3" }, LOCAL_TRACKS), null);
+    assert.equal(resolveTrack({ id: "custom-1", url: "https://example.com/1.mp3" }, LOCAL_TRACKS), null);
 });
 
 test("resolveTrack resolves local id from provided list ignoring spoofed client fields", () => {

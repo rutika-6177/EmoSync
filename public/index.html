@@ -283,7 +283,7 @@
                     <span class="provider-badge" id="nowPlayingProvider">LOCAL</span>
                     <div class="now-playing-meta">
                         <strong id="nowPlayingTitle">No track selected</strong>
-                        <span id="nowPlayingArtist">Choose a local track, search YouTube/Jamendo, or import from Spotify</span>
+                        <span id="nowPlayingArtist">Choose a local track, search YouTube, or import from Spotify</span>
                     </div>
                 </div>
 
@@ -296,7 +296,6 @@
                     <button type="button" class="source-tab active" role="tab" aria-selected="true" data-source="queue">Playlist / Queue (<span id="queueCount">0</span>)</button>
                     <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="local">Local Library</button>
                     <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="youtube">YouTube Search</button>
-                    <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="jamendo">Jamendo Search</button>
                     <button type="button" class="source-tab" role="tab" aria-selected="false" data-source="spotify">Spotify Import</button>
                 </div>
 
@@ -306,7 +305,7 @@
                         <span id="queueSummary" class="muted-text">0 tracks</span>
                     </div>
                     <ul id="queueList" class="queue-list"></ul>
-                    <p id="queueEmpty" class="search-status">Queue is empty. Add songs from Local Library, YouTube, Jamendo, or Spotify Import.</p>
+                    <p id="queueEmpty" class="search-status">Queue is empty. Add songs from Local Library, YouTube, or Spotify Import.</p>
 
                     <div class="yt-account-box" id="ytAccountBox">
                         <div class="account-row">
@@ -377,18 +376,6 @@
                         </div>
                         <p id="ytSearchStatus" class="search-status" role="status"></p>
                         <ul id="ytSearchResults" class="search-results youtube-results"></ul>
-                    </div>
-                </div>
-
-                <div class="source-panel hidden" id="panelJamendo" role="tabpanel">
-                    <div class="search-control" id="searchControl">
-                        <label for="searchInput">Find indie music (free, via Jamendo)</label>
-                        <div class="search-row">
-                            <input type="search" id="searchInput" placeholder="Search songs or artists" maxlength="60" autocomplete="off">
-                            <button id="searchBtn" type="button">Search</button>
-                        </div>
-                        <p id="searchStatus" class="search-status" role="status"></p>
-                        <ul id="searchResults" class="search-results"></ul>
                     </div>
                 </div>
 

@@ -1,11 +1,11 @@
 # EmoSync
 
-**Two devices, one rhythm.** Collaborative music listening rooms with synced local audio, Jamendo indie tracks, YouTube Bollywood/Hindi videos, public Spotify playlist importing + YouTube conversion, and saving playlists directly to your YouTube account.
+**Two devices, one rhythm.** Collaborative music listening rooms with synced local audio, YouTube Bollywood/Hindi videos, public Spotify playlist importing + YouTube conversion, and saving playlists directly to your YouTube account.
 
 ## Features
 - Private 2-person listening rooms (6-character code)
 - Synchronized room playlist / queue (add, reorder, remove, next/previous, auto-advance)
-- Direct song adding from **Local Library**, **YouTube Search**, **YouTube URL paste**, **Jamendo Search**, and **Spotify Import**
+- Direct song adding from **Local Library**, **YouTube Search**, **YouTube URL paste**, and **Spotify Import**
 - **Spotify → YouTube conversion**: paste a public Spotify playlist URL to import tracks experimentally via Spotify's public embed page (up to 100 tracks, no Spotify login or credentials required) or upload an official JSON/ZIP data export fallback, with deterministic YouTube matching, confidence badges, alternate selection, manual review, retry, and quota-aware pause/resume
 - **Save to YouTube** via Google OAuth (`playlists.insert` & `playlistItems.insert`, defaulting to Private)
 - Server-authoritative playback (`START_LEAD_MS = 600 ms`), NTP-style clock offset, and drift correction
@@ -26,7 +26,6 @@ Open `http://127.0.0.1:3000` (or `http://localhost:3000`) in two browser windows
 Configure values in your local `.env` (never commit `.env` or real credentials):
 - `PORT`: server port (default `3000`)
 - `CORS_ORIGIN`: optional allowed Socket.IO origin (unset = same-origin only)
-- `JAMENDO_CLIENT_ID`: optional free client ID from [Jamendo Dev Portal](https://devportal.jamendo.com)
 - `YOUTUBE_API_KEY`: server-only YouTube Data API v3 key for public YouTube search & URL metadata lookup
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`: Google OAuth credentials (`http://127.0.0.1:3000/google/callback`)
 - `SESSION_SECRET`: optional HMAC secret for signing session cookies (an ephemeral secret is generated at startup if omitted)

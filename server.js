@@ -4,12 +4,12 @@ const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const path = require("path");
+const fs = require("fs");
 const crypto = require("crypto");
 const { START_LEAD_MS, positionNow: computePositionNow, parseSeekPosition } = require("./lib/sync");
 const {
     clip,
     discoverLocalTracks,
-    isJamendoUrl,
     extractYouTubeVideoId,
     resolveTrack
 } = require("./lib/tracks");
@@ -55,8 +55,25 @@ const MAX_USERS_PER_ROOM = 2;
 const EMPTY_ROOM_GRACE_MS = 60_000; // keep an empty room briefly so reconnects survive
 const REACTIONS = new Set(["❤️", "😂", "😮", "🔥", "😢", "🎉"]);
 
-const AUDIO_DIR = path.join(__dirname, "public", "audio");
-const PLAYLIST_PATH = path.join(__dirname, "data", "playlist.json");
+const BUNDLED_AUDIO_DIR = path.join(__dirname, "public", "audio");
+const BUNDLED_PLAYLIST_PATH = path.join(__dirname, "data", "playlist.json");
+
+function resolveStoragePaths(env = process.env) {
+    const volumeDir = (env.DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH || "").trim();
+    const audioDir = env.AUDIO_DIR
+        ? path.resolve(env.AUDIO_DIR)
+        : volumeDir
+            ? path.join(path.resolve(volumeDir), "audio")
+            : BUNDLED_AUDIO_DIR;
+    const playlistPath = env.PLAYLIST_PATH
+        ? path.resolve(env.PLAYLIST_PATH)
+        : volumeDir
+            ? path.join(path.resolve(volumeDir), "playlist.json")
+            : BUNDLED_PLAYLIST_PATH;
+    return { audioDir, playlistPath };
+}
+
+const { audioDir: AUDIO_DIR, playlistPath: PLAYLIST_PATH } = resolveStoragePaths();
 
 const app = express();
 const server = http.createServer(app);
@@ -65,6 +82,7 @@ const io = new Server(server, {
 });
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "same-origin");
@@ -112,65 +130,34 @@ app.use((err, _req, res, next) => {
 });
 
 app.use(express.json({ limit: "256kb" }));
+const DIST_DIR = path.join(__dirname, "dist");
+if (fs.existsSync(path.join(DIST_DIR, "index.html"))) {
+    app.use(express.static(DIST_DIR));
+}
+if (AUDIO_DIR !== BUNDLED_AUDIO_DIR) {
+    app.use("/audio", express.static(AUDIO_DIR));
+}
 app.use(express.static(path.join(__dirname, "public")));
 
 const rooms = new Map();
 
 app.get("/healthz", (req, res) => res.json({ ok: true, rooms: rooms.size }));
 
-// Track list: scans public/audio/ automatically and keeps valid playlist.json entries.
+// Track list: scans configured audio directory (e.g. Railway Volume) and bundled public/audio/.
 function loadTracks() {
-    return discoverLocalTracks(AUDIO_DIR, PLAYLIST_PATH);
+    const primary = discoverLocalTracks(AUDIO_DIR, PLAYLIST_PATH);
+    if (AUDIO_DIR === BUNDLED_AUDIO_DIR && PLAYLIST_PATH === BUNDLED_PLAYLIST_PATH) {
+        return primary;
+    }
+    const fallback = discoverLocalTracks(BUNDLED_AUDIO_DIR, BUNDLED_PLAYLIST_PATH);
+    const seenUrls = new Set(primary.map((t) => t.url));
+    const seenIds = new Set(primary.map((t) => t.id));
+    return [
+        ...primary,
+        ...fallback.filter((t) => !seenUrls.has(t.url) && !seenIds.has(t.id))
+    ];
 }
 app.get("/api/tracks", (req, res) => res.json(loadTracks()));
-
-// ---------- Jamendo search (proxied so the client id stays on the server) ----------
-const jamendoLimiter = createRateLimiter(20, 60_000);
-const jamendoCache = createSearchCache(5 * 60_000, 200);
-
-app.get("/api/search", async (req, res) => {
-    const clientId = process.env.JAMENDO_CLIENT_ID || "";
-    if (!clientId) {
-        return res.status(503).json({ error: "Music search is not configured (set JAMENDO_CLIENT_ID)." });
-    }
-    const q = clip(req.query.q, 60).trim();
-    if (!q) return res.json([]);
-
-    if (!jamendoLimiter(req.ip)) {
-        return res.status(429).json({ error: "Too many searches. Try again in a minute." });
-    }
-
-    try {
-        const { data } = await jamendoCache.getOrFetch(q, async () => {
-            const url = new URL("https://api.jamendo.com/v3.0/tracks/");
-            url.search = new URLSearchParams({
-                client_id: clientId,
-                format: "json",
-                limit: "10",
-                search: q,
-                audioformat: "mp32",
-                order: "popularity_total"
-            });
-            const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
-            if (!r.ok) throw new Error(`Jamendo ${r.status}`);
-            const json = await r.json();
-            return (json.results || [])
-                .filter((t) => t.audio && isJamendoUrl(t.audio))
-                .map((t) => ({
-                    id: `jm-${t.id}`,
-                    provider: "jamendo",
-                    title: clip(t.name, 100),
-                    artist: clip(t.artist_name, 100),
-                    url: t.audio,
-                    duration: Number(t.duration) || null
-                }));
-        });
-        res.json(data);
-    } catch (err) {
-        console.error("Jamendo search failed:", err.message);
-        res.status(502).json({ error: "Music search failed. Try again." });
-    }
-});
 
 // ---------- YouTube search & video lookup (YOUTUBE_API_KEY stays strictly server-side) ----------
 const youtubeLimiter = createRateLimiter(15, 60_000);
@@ -736,7 +723,7 @@ function shutdown() {
 
 if (require.main === module) {
     server.listen(PORT, "0.0.0.0", () => {
-        console.log(`EmoSync running at http://localhost:${PORT}`);
+        console.log(`EmoSync running on 0.0.0.0:${PORT}`);
     });
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
@@ -747,6 +734,7 @@ module.exports = {
     server,
     io,
     loadTracks,
+    resolveStoragePaths,
     rooms,
     sessionStore,
     conversionManager,

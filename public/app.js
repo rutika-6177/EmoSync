@@ -1,4 +1,4 @@
-// EmoSync client: rooms, playlist queue, Spotify import, YouTube/Jamendo/local synced playback
+// EmoSync client: rooms, playlist queue, Spotify import, YouTube and local synced playback
 const socket = io();
 
 const $ = (id) => document.getElementById(id);
@@ -32,11 +32,6 @@ const queueCount = $("queueCount");
 const queueSummary = $("queueSummary");
 const queueList = $("queueList");
 const queueEmpty = $("queueEmpty");
-
-const searchInput = $("searchInput");
-const searchBtn = $("searchBtn");
-const searchStatus = $("searchStatus");
-const searchResults = $("searchResults");
 
 const ytUrlInput = $("ytUrlInput");
 const ytUrlPlayBtn = $("ytUrlPlayBtn");
@@ -180,7 +175,6 @@ const sourcePanels = {
     queue: $("panelQueue"),
     local: $("panelLocal"),
     youtube: $("panelYoutube"),
-    jamendo: $("panelJamendo"),
     spotify: $("panelSpotify")
 };
 
@@ -250,7 +244,7 @@ function updateNowPlaying(track) {
         nowPlayingProvider.textContent = "LOCAL";
         nowPlayingProvider.dataset.provider = "local";
         nowPlayingTitle.textContent = "No track selected";
-        nowPlayingArtist.textContent = "Choose a local track, search YouTube/Jamendo, or import from Spotify";
+        nowPlayingArtist.textContent = "Choose a local track, search YouTube, or import from Spotify";
         return;
     }
     const provider = track.provider || (track.videoId ? "youtube" : "local");
@@ -454,18 +448,6 @@ function buildResultCard(track, showThumb) {
     li.append(meta, actions);
     return li;
 }
-
-const triggerJamendoSearch = () => runProviderSearch({
-    inputEl: searchInput,
-    btnEl: searchBtn,
-    statusEl: searchStatus,
-    resultsEl: searchResults,
-    endpoint: "/api/search",
-    emptyMessage: "No Jamendo tracks found. Try another search.",
-    renderCard: (t) => buildResultCard(t, false)
-});
-searchBtn.addEventListener("click", triggerJamendoSearch);
-searchInput.addEventListener("keydown", (e) => { if (e.key === "Enter") triggerJamendoSearch(); });
 
 const triggerYouTubeSearch = () => runProviderSearch({
     inputEl: ytSearchInput,

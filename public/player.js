@@ -1,4 +1,4 @@
-// Unified playback abstraction supporting HTMLAudioElement (local/Jamendo)
+// Unified playback abstraction supporting HTMLAudioElement (local)
 // and the official YouTube IFrame Player API (youtube).
 (function attachEmoSyncPlayer(global) {
     const YT_IFRAME_API_SRC = "https://www.youtube.com/iframe_api";

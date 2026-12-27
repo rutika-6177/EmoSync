@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { server, io, spotifyEmbedCache } = require("../server");
+const { server, io, spotifyEmbedCache, resolveStoragePaths } = require("../server");
 
 const ioClient = require(path.resolve(__dirname, "../node_modules/socket.io/client-dist/socket.io.js"));
 global.WebSocket = globalThis.WebSocket;
@@ -26,30 +26,33 @@ test("HTTP endpoints, YouTube search/URL lookup, room playlist sync, double trac
     const port = server.address().port;
     const baseUrl = `http://127.0.0.1:${port}`;
 
-    const origJamendo = process.env.JAMENDO_CLIENT_ID;
     const origYoutube = process.env.YOUTUBE_API_KEY;
     const origFetch = global.fetch;
 
     t.after(async () => {
-        process.env.JAMENDO_CLIENT_ID = origJamendo ?? "";
         process.env.YOUTUBE_API_KEY = origYoutube ?? "";
         spotifyEmbedCache.clear();
         global.fetch = origFetch;
         await new Promise((resolve) => io.close(() => server.close(resolve)));
     });
 
-    delete process.env.JAMENDO_CLIENT_ID;
     delete process.env.YOUTUBE_API_KEY;
     spotifyEmbedCache.clear();
 
     assert.equal((await fetch(`${baseUrl}/healthz`)).status, 200);
+    const homeRes = await fetch(`${baseUrl}/`);
+    assert.equal(homeRes.status, 200);
+    const homeHtml = await homeRes.text();
+    assert(homeHtml.includes('id="root"'));
+    assert.equal((await fetch(`${baseUrl}/audio/sample.wav`)).status, 200);
+
     const tracksRes = await fetch(`${baseUrl}/api/tracks`);
     assert.equal(tracksRes.status, 200);
     const tracks = await tracksRes.json();
     assert(tracks.length >= 1);
     assert.equal(tracks[0].provider, "local");
 
-    assert.equal((await fetch(`${baseUrl}/api/search?q=lofi`)).status, 503);
+    assert.equal((await fetch(`${baseUrl}/api/search?q=lofi`)).status, 404);
     assert.equal((await fetch(`${baseUrl}/api/youtube/search?q=kesariya`)).status, 503);
     assert.equal((await fetch(`${baseUrl}/api/youtube/video?url=BddP6PYo2gs`)).status, 503);
 
@@ -298,4 +301,61 @@ test("HTTP endpoints, YouTube search/URL lookup, room playlist sync, double trac
     const [rx1, rx2] = await Promise.all([pRx1, pRx2]);
     assert.deepEqual(rx1, { emoji: "❤️", from: c2.id });
     assert.deepEqual(rx2, { emoji: "❤️", from: c2.id });
+
+    // Missing optional Google OAuth does not crash status or login endpoints
+    const origGId = process.env.GOOGLE_CLIENT_ID;
+    const origGSec = process.env.GOOGLE_CLIENT_SECRET;
+    const origGRed = process.env.GOOGLE_REDIRECT_URI;
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+    delete process.env.GOOGLE_REDIRECT_URI;
+    try {
+        const gStatusRes = await fetch(`${baseUrl}/api/google/status`);
+        assert.equal(gStatusRes.status, 200);
+        const gStatus = await gStatusRes.json();
+        assert.equal(gStatus.configured, false);
+        assert.equal(gStatus.connected, false);
+        const gLoginRes = await fetch(`${baseUrl}/google/login`, { redirect: "manual" });
+        assert.equal(gLoginRes.status, 503);
+    } finally {
+        if (origGId !== undefined) process.env.GOOGLE_CLIENT_ID = origGId;
+        if (origGSec !== undefined) process.env.GOOGLE_CLIENT_SECRET = origGSec;
+        if (origGRed !== undefined) process.env.GOOGLE_REDIRECT_URI = origGRed;
+    }
+
+    // Reconnect recovery: c2 disconnects and a fresh socket rejoins the active room
+    const pLeft = waitEvent(c1, "user-left");
+    c2.disconnect();
+    const leftData = await pLeft;
+    assert.equal(leftData.participants, 1);
+
+    const c2Re = ioClient(baseUrl, { transports: ["websocket"] });
+    t.after(() => c2Re.disconnect());
+    await waitEvent(c2Re, "connect");
+    const pRejoined = waitEvent(c2Re, "room-joined");
+    const pPartnerBack = waitEvent(c1, "user-joined");
+    c2Re.emit("join-room", created.roomId);
+    const [rejoined, partnerBack] = await Promise.all([pRejoined, pPartnerBack]);
+    assert.equal(rejoined.participants, 2);
+    assert.equal(partnerBack.participants, 2);
+    assert.equal(rejoined.playlist.items.length, 2);
+    assert.equal(rejoined.playback.track.videoId, "BddP6PYo2gs");
+});
+
+test("resolveStoragePaths supports DATA_DIR, RAILWAY_VOLUME_MOUNT_PATH, and explicit overrides", () => {
+    const vol = resolveStoragePaths({ RAILWAY_VOLUME_MOUNT_PATH: "/data" });
+    assert.equal(vol.audioDir, path.resolve("/data", "audio"));
+    assert.equal(vol.playlistPath, path.resolve("/data", "playlist.json"));
+
+    const dataDir = resolveStoragePaths({ DATA_DIR: "/custom-data", RAILWAY_VOLUME_MOUNT_PATH: "/data" });
+    assert.equal(dataDir.audioDir, path.resolve("/custom-data", "audio"));
+    assert.equal(dataDir.playlistPath, path.resolve("/custom-data", "playlist.json"));
+
+    const explicit = resolveStoragePaths({ DATA_DIR: "/data", AUDIO_DIR: "/srv/music", PLAYLIST_PATH: "/srv/list.json" });
+    assert.equal(explicit.audioDir, path.resolve("/srv/music"));
+    assert.equal(explicit.playlistPath, path.resolve("/srv/list.json"));
+
+    const defaults = resolveStoragePaths({});
+    assert.equal(defaults.audioDir, path.resolve(__dirname, "../public/audio"));
+    assert.equal(defaults.playlistPath, path.resolve(__dirname, "../data/playlist.json"));
 });
